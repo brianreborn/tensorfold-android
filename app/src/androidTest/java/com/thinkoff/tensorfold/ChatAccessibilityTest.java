@@ -188,7 +188,7 @@ public final class ChatAccessibilityTest {
             card.addView(text);
             widget[0] = new ChatDisclosure(card, text, false);
             widget[0].tool(new ChatDetails("", "test__read", new org.json.JSONObject(), "waiting")
-                    .display(1,1,"running"), false, false);
+                    .display(1,1,"running"), ToolDisplay.COLLAPSED);
             holder[0] = new android.app.AlertDialog.Builder(activity).setView(card).show();
         });
         try {
@@ -196,7 +196,7 @@ public final class ChatAccessibilityTest {
             assertEquals("0/1", widget[0].progress());
             instrumentation.runOnMainSync(() -> {
                 for(int i=1;i<=2;i++) widget[0].tool(new ChatDetails("", "test__read", new org.json.JSONObject(), "waiting")
-                        .display(i,2,"running"), false, false);
+                        .display(i,2,"running"), ToolDisplay.COLLAPSED);
             });
             UiObject2 running = device.wait(Until.findObject(By.descContains("tools · running")),5000);
             assertNotNull(running);
@@ -204,11 +204,11 @@ public final class ChatAccessibilityTest {
             device.click(runningBounds.left + 12, runningBounds.centerY());
             assertEquals("0/2", widget[0].progress());
             instrumentation.runOnMainSync(() -> widget[0].tool(new ChatDetails("", "test__read",
-                    new org.json.JSONObject(), "result two").display(2,2,"done"),false,false));
+                    new org.json.JSONObject(), "result two").display(2,2,"done"), ToolDisplay.COLLAPSED));
             assertEquals("1/2", widget[0].progress());
             assertTrue(device.wait(Until.hasObject(By.textContains("result two")),5000));
             instrumentation.runOnMainSync(() -> widget[0].tool(new ChatDetails("", "test__read",
-                    new org.json.JSONObject(), "result one").display(1,2,"done"),false,false));
+                    new org.json.JSONObject(), "result one").display(1,2,"done"), ToolDisplay.COLLAPSED));
             assertEquals("2/2", widget[0].progress());
             assertTrue(device.wait(Until.hasObject(By.descContains("tools · done")),5000));
             String body = device.findObject(By.textContains("result two")).getText();
