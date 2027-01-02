@@ -7421,15 +7421,17 @@ public final class ChatActivity extends Activity implements FaceStage {
                 ? LiveAnswer.afterTool(originalQuestion,latestMessage.optString("content")):"";
         boolean pasted=liveEnabled && depth==0 && originalQuestion!=null && originalQuestion.contains("\n")
                 && latestMessage!=null && originalQuestion.equals(latestMessage.optString("content"));
-        int candidate=reply.options.presenceSteps == 0 && (quick || pasted)?LiveAnswer.policy(originalQuestion):CalloTurn.MAIN;
+        QwenSampling sampling = QwenSampling.profile(reply.options);
+        boolean mainSampling = ModelSpec.current(this).isQwen4() && sampling.needsMain();
+        int candidate=!mainSampling && (quick || pasted)?LiveAnswer.policy(originalQuestion):CalloTurn.MAIN;
         final int quickPolicy=!extracted.isEmpty()?LiveAnswer.RESULT:
                 quick || candidate==LiveAnswer.LOCAL || candidate==LiveAnswer.PATCH?candidate:CalloTurn.MAIN;
         final boolean literal=quickPolicy==LiveAnswer.LOCAL || quickPolicy==LiveAnswer.RESULT;
         if (quickPolicy == CalloTurn.MAIN && ModelSpec.current(this).isQwen4()
-                && (reply.options.qwenThinkNewline || reply.options.presenceSteps != 0)) {
+                && (reply.options.qwenThinkNewline || mainSampling)) {
             try {
                 if (reply.options.qwenThinkNewline) sent = ChatContext.withThinkNewline(sent);
-                sent = ChatContext.withPresence(sent, reply.options.presencePenalty());
+                sent = sampling.apply(sent);
                 lastRequestContext = new JSONArray(sent.toString());
             } catch (JSONException invalid) {
                 throw new IllegalStateException("Invalid Qwen4 request options", invalid);
@@ -10643,10 +10645,14 @@ public final class ChatActivity extends Activity implements FaceStage {
                         : "Auto keeps the old chat reply of 768 tokens.",
                 ChatOptions.replies(options.coder), options.reply, true, n -> { options.reply = n; update.run(); });
         if (ModelSpec.current(this).isQwen4()) {
+            optionRow(limits, "Token selection",
+                    "Greedy picks the highest score. Qwen4 samples from the top 20 with temperature and top-p matched to thinking mode. Applies to this profile and server requests.",
+                    new String[]{"Greedy", "Qwen4 sampling"}, options.sampleQwen ? 1 : 0,
+                    i -> options.sampleQwen = i == 1);
             optionRow(limits, "Presence penalty",
-                    "Discourage reuse of tokens generated in this reply. Applies to this profile in chat and server mode. Higher values can harm code and tool calls.",
-                    new String[]{"Off", "0.5", "1.0", "1.5", "2.0"}, options.presenceSteps,
-                    i -> options.presenceSteps = i);
+                    "Auto uses 1.5 for Qwen4 sampling with thinking off and zero otherwise. Higher values can harm code and tool calls.",
+                    new String[]{"Auto", "Off", "0.5", "1.0", "1.5", "2.0"}, options.presenceSteps + 1,
+                    i -> options.presenceSteps = i - 1);
         }
         limits.addView(preview, 0);
         update.run();

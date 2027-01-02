@@ -94,7 +94,7 @@ final class ChatContext {
                 JSONArray next = from(messages, i);
                 if (next.get(0) != messages.get(0)) {
                     JSONObject first = new JSONObject(next.getJSONObject(0).toString());
-                    for (String key : new String[]{"lab_input_limit","lab_presence_penalty","enable_thinking","lab_reasoning_effort","lab_tools"})
+                    for (String key : new String[]{"lab_input_limit","lab_presence_penalty","lab_sampling","enable_thinking","lab_reasoning_effort","lab_tools"})
                         if (messages.getJSONObject(0).has(key)) first.put(key, messages.getJSONObject(0).get(key));
                     next.put(0, first);
                 }

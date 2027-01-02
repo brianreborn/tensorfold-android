@@ -183,15 +183,37 @@ The API follows the [OpenAI chat completions](https://platform.openai.com/docs/a
 parts), `max_tokens` (or `max_completion_tokens`), `stream`. The Android build from this branch also accepts
 `tools`, `tool_choice`, `tool_mode`, assistant `tool_calls` and messages with role `tool` (see below).
 
-On Android with Qwen4, `presence_penalty` accepts a number from 0 through 2. Omit it to inherit
-the selected Chat or Coder profile's **Presence penalty** setting. Both profiles initially use 0.
-An explicit 0 disables the penalty for one request. Check `default_presence_penalty` on the profile
-in `GET /v1/models`. Other models reject nonzero values.
+#### Android Qwen4 token selection
 
-The engine subtracts the configured amount once from each candidate token's score if that token
-has already appeared in the current generation. The prompt and earlier tool calls do not count.
-The set starts empty on each new generation, including retries. High values can interfere with
-repeated identifiers or tool syntax. Token selection remains greedy.
+Chat and Coder store separate **Token selection** and **Presence penalty** preferences.
+A remote request inherits the selected profile. Both profiles start on **Greedy**.
+Choose **Qwen4 sampling** to apply the following settings automatically, including when a
+recovery disables thinking. An explicit presence setting takes priority over Auto.
+
+| Mode | Temperature | Top-k | Top-p | Auto presence penalty |
+| --- | ---: | ---: | ---: | ---: |
+| Greedy | 0 | — | — | 0 |
+| Sampling with thinking | 1.0 | 20 | 0.95 | 0 |
+| Sampling without thinking | 0.7 | 20 | 0.80 | 1.5 |
+
+Read `default_sampling`, `default_presence_penalty` and `max_top_k` from the Qwen4 profile
+in `GET /v1/models`. The defaults describe its default reasoning effort.
+Override fields on `POST /v1/chat/completions` for one request.
+
+| Field | Accepted values and behavior |
+| --- | --- |
+| `temperature` | 0–2. Zero forces greedy even with top-k or top-p. Positive values enable sampling. |
+| `top_k` | Integer 1–20. Select the highest scoring candidates. |
+| `top_p` | Greater than 0 and at most 1. Retain the shortest prefix reaching this probability after top-k and temperature. |
+| `presence_penalty` | 0–2. Subtract once from the score of each token already generated in this reply. Zero disables it. The prompt and prior turns do not count. |
+| `seed` | Signed 64-bit integer. Set for repeatable sampling under identical conditions. Each generation starts its own random stream. |
+| `speculative` | Boolean, default true. Set false for a single-token reference run. |
+
+Providing top-k or top-p without temperature also selects sampling. Seed alone leaves the
+profile's selection unchanged. For example, to reproduce the greedy discovery experiment,
+send `"temperature": 0, "presence_penalty": 1`. To try seeded sampling with thinking off, send
+`"enable_thinking": false, "temperature": 0.7, "seed": 17`. High penalties can disrupt
+identifiers and tool syntax. Other engines do not support these Qwen4 sampling controls.
 
 **Context:** 4096 tokens for the prompt and the reply together, `context_length` in `/v1/models` on Android. A chat without
 `tools` is cut to its newest whole turns within about 1,700 tokens (`capabilities.limits.max_prompt_tokens`), estimated from
@@ -401,7 +423,7 @@ Run `python3 scripts/test-connect-tools.py BASE MODEL --multi` with `OPENAI_API_
 | `max_tokens` | up to 16,384 by default, subject to the model and Coder reply limits | default 768, at most 2048 |
 | Long conversations | Qwen4 shares up to 65,536 tokens across prompt and reply. Older turns drop out first | each request is answered as a fresh conversation, with the earlier turns quoted |
 | Images | not yet (`400`) | not yet (`400`) |
-| `temperature` | accepted, not used yet | used |
+| `temperature` | Qwen4 supports 0–2 | used |
 
 **Errors**
 

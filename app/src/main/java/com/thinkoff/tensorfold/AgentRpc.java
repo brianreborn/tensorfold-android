@@ -31,7 +31,7 @@ final class AgentRpc {
     static final List<String> EFFORTS = Collections.unmodifiableList(Arrays.asList("off","low","high","xhigh"));
     final String effort;
     final Boolean enableThinking;
-    final double presencePenalty;
+    final QwenSampling sampling;
     private final boolean addedCoderPrompt;
     private ConnectTools discovery;
 
@@ -54,16 +54,15 @@ final class AgentRpc {
     }
 
     AgentRpc(JSONObject body, boolean coder) throws Exception {
-        this(body, coder, 0);
+        this(body, coder, new QwenSampling(body, false, null));
     }
 
     AgentRpc(JSONObject body, boolean coder, double profilePenalty) throws Exception {
-        Object penalty = body.opt("presence_penalty");
-        if (!body.isNull("presence_penalty") && !(penalty instanceof Number))
-            throw new IllegalArgumentException("presence_penalty must be numeric.");
-        presencePenalty = penalty instanceof Number ? ((Number) penalty).doubleValue() : profilePenalty;
-        if (!(presencePenalty >= 0 && presencePenalty <= 2))
-            throw new IllegalArgumentException("presence_penalty must be between 0 and 2.");
+        this(body, coder, new QwenSampling(body, false, profilePenalty));
+    }
+
+    AgentRpc(JSONObject body, boolean coder, QwenSampling sampling) throws Exception {
+        this.sampling = sampling;
         client = new ConnectTools(body);
         String requested = body.isNull("reasoning_effort") ? null : body.getString("reasoning_effort");
         if (requested != null && !EFFORTS.contains(requested))
@@ -154,10 +153,10 @@ final class AgentRpc {
         sent = ChatContext.withThinking(sent, !"off".equals(level));
         if ("low".equals(level) || "xhigh".equals(level))
             sent.getJSONObject(0).put("lab_reasoning_effort", level);
-        return ChatContext.withPresence(sent, presencePenalty);
+        return sampling.apply(sent);
     }
     int policy(){
-        if (presencePenalty != 0) return CalloTurn.MAIN;
+        if (sampling.needsMain()) return CalloTurn.MAIN;
         if (client.required || effort != null) return CalloTurn.MAIN;
         if(!literal.isEmpty())return LiveAnswer.RESULT;
         // Route based on the client's turn count, independent of the built-in prompt.

@@ -81,8 +81,12 @@ final class ConnectServer {
         if (qwen && coder) info.put("default_system_prompt", "coder_if_missing");
         if (binaryThinking(ModelSpec.current(context)))
             info.put("supports_enable_thinking", true).put("default_enable_thinking", false);
+        QwenSampling defaults = QwenSampling.profile(options);
+        boolean thinkingDefault = !"off".equals(defaultEffort(context, coder));
         if (qwen) info.put("reasoning_efforts", new JSONArray(AgentRpc.EFFORTS))
-                .put("default_presence_penalty", options.presencePenalty())
+                .put("default_presence_penalty", defaults.penalty(thinkingDefault))
+                .put("default_sampling", defaults.settings(thinkingDefault))
+                .put("max_top_k", 20)
                 .put("supports_presence_penalty", true)
                 .put("default_reasoning_effort", defaultEffort(context, coder))
                 .put("max_discovery_calls", DISCOVERY_LIMIT);
@@ -438,10 +442,11 @@ final class ConnectServer {
             responseModel = qwen ? profileId(coder) : modelId(app);
             // Match the advertised single-call default on small engines while respecting an explicit opt-in.
             if (!qwen && body.isNull("parallel_tool_calls")) body.put("parallel_tool_calls", false);
-            rpc = new AgentRpc(body, profileId(true).equals(body.optString("model")),
-                    qwen ? options.presencePenalty() : 0);
-            if (!qwen && rpc.presencePenalty != 0)
-                throw new IllegalArgumentException("presence_penalty requires Qwen4.");
+            QwenSampling sampling = new QwenSampling(body, qwen && options.sampleQwen,
+                    qwen && options.presenceSteps >= 0 ? options.presencePenalty() : null);
+            if (!qwen && sampling.needsMain())
+                throw new IllegalArgumentException("Sampling and presence penalties require Qwen4.");
+            rpc = new AgentRpc(body, profileId(true).equals(body.optString("model")), sampling);
             int asked = ConnectHttp.replyTokens(body, DEFAULT_REPLY_TOKENS, MAX_REPLY_TOKENS);
             maxTokens = qwen ? Math.max(1, Math.min(asked, options.replyLimit())) : EngineSetup.replyLimit(app, asked);
             stream = body.optBoolean("stream", false);
@@ -584,7 +589,7 @@ final class ConnectServer {
                                         + stoppedWhy + ". Continue the original request now with "
                                         + "thinking disabled. Do not repeat or discuss the stopped reasoning. "
                                         + "If a tool is needed, make that tool call now. Otherwise give the requested answer."));
-                                sent = ChatContext.withBudget(ChatContext.withThinking(rpc.request(room, false), false), room);
+                                sent = ChatContext.withBudget(rpc.sampling.apply(ChatContext.withThinking(rpc.request(room, false), false)), room);
                                 continue;
                             }
                             String stoppedWhy = thoughtGuard[0].limit ? "Thinking reached its safety limit"
@@ -760,7 +765,7 @@ final class ConnectServer {
                     JSONArray prepared = ChatContext.withThinking(messages, mayThink);
                     if ("low".equals(rpc.effort) || "xhigh".equals(rpc.effort))
                         prepared.getJSONObject(0).put("lab_reasoning_effort", rpc.effort);
-                    prepared = ChatContext.withPresence(prepared, rpc.presencePenalty);
+                    prepared = rpc.sampling.apply(prepared);
                     boolean ran = turn.generate(prepared.toString(),
                             () -> EngineSetup.apply(app, EngineSetup.fastModeOn(app), tokens, options), delta -> {
                         if (turn.gone.get() || whole[0]) return;

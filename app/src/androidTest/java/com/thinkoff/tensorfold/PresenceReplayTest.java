@@ -40,9 +40,52 @@ public final class PresenceReplayTest {
         }
     }
 
+    @Test public void sample() throws Exception {
+        assumeTrue("yes".equals(InstrumentationRegistry.getArguments().getString("sampleReplay")));
+        Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue(ModelSpec.current(app).isQwen4());
+        File dir = new File(app.getCacheDir(), "presence-replay");
+        JSONArray discovery = new JSONArray(new String(Files.readAllBytes(
+                new File(dir, "input.json").toPath()), StandardCharsets.UTF_8));
+        assertTrue(EngineBridge.ready());
+        EngineBridge.redirectStderrForDebug(app);
+        ChatOptions coder = EngineSetup.connectOptions(app, true);
+        JSONArray words = new JSONArray().put(new JSONObject().put("role", "user")
+                .put("enable_thinking", false).put("content",
+                        "Invent twelve unusual names for imaginary seaside villages. One per line."));
+        String prior = null;
+        for (int seed : new int[]{17, 29}) {
+            String plain = sampleRun(app, coder, dir, "plain-" + seed, words, seed, false, 64);
+            String draft = sampleRun(app, coder, dir, "draft-" + seed, words, seed, true, 64);
+            assertEquals(plain, draft);
+            assertNotEquals(prior, plain);
+            prior = plain;
+        }
+        JSONArray coding = new JSONArray().put(new JSONObject().put("role", "user")
+                .put("enable_thinking", false).put("content",
+                        "Return only Python code for def square(x): that returns x multiplied by itself."));
+        sampleRun(app, coder, dir, "sample-code", coding, 17, true, 64);
+        String plain = sampleRun(app, coder, dir, "plain-discovery", discovery, 17, false, 512);
+        String draft = sampleRun(app, coder, dir, "draft-discovery", discovery, 17, true, 512);
+        assertEquals(plain, draft);
+        String reset = run(app, coder, dir, "greedy-after", coding, 0, 64);
+        assertEquals(run(app, coder, dir, "greedy-again", coding, 0, 64), reset);
+    }
+
+    private String sampleRun(Context app, ChatOptions profile, File dir, String label,
+                             JSONArray prompt, int seed, boolean draft, int limit) throws Exception {
+        QwenSampling mode = new QwenSampling(new JSONObject().put("seed", seed)
+                .put("speculative", draft), true, null);
+        return generate(app, profile, dir, label, mode.apply(prompt).toString(), limit);
+    }
+
     private String run(Context app, ChatOptions profile, File dir, String label, JSONArray prompt,
                        double value, int limit) throws Exception {
-        String wire = ChatContext.withPresence(prompt, value).toString();
+        return generate(app, profile, dir, label, ChatContext.withPresence(prompt, value).toString(), limit);
+    }
+
+    private String generate(Context app, ChatOptions profile, File dir, String label,
+                            String wire, int limit) throws Exception {
         int[] tokens = {0};
         String[] last = {""};
         long start = android.os.SystemClock.elapsedRealtime();
