@@ -5424,7 +5424,7 @@ public final class ChatActivity extends Activity implements FaceStage {
             widenBubble(reply);
             placeDisclosure(reply, reply.tool);
         }
-        reply.tool.tool(details, reply.options.expandTools, reply.options.rawTools);
+        reply.tool.tool(details, reply.options.toolDisplay);
         if (details.position == 1) reply.body.setVisibility(View.GONE);
         if (busy) {
             toolProgress = reply.tool.toolLive() ? reply.tool.progress() : null;
@@ -10562,10 +10562,9 @@ public final class ChatActivity extends Activity implements FaceStage {
         optionRow(panel, "Streaming style", "Live shows new text immediately. Smooth evens out bursts. Phosphor (default) is the xscreensaver-style green terminal fade.",
                 new String[]{"Live", "Smooth", "Phosphor"}, options.style.ordinal(),
                 i -> options.style = ChatOptions.Style.values()[i]);
-        optionRow(panel, "Tool display", "Raw shows compact arguments and the stored result without reformatting.",
-                new String[]{"Formatted", "Raw"}, options.rawTools ? 1 : 0, i -> options.rawTools = i == 1);
-        addSettingsSwitchRow(panel, "Expand tool calls", "Open new and restored calls with arguments and results visible.",
-                options.expandTools, true).setOnCheckedChangeListener((v, checked) -> options.expandTools = checked);
+        optionRow(panel, "Tool display", "Tap the wrench to cycle through collapsed, formatted and raw details.",
+                new String[]{"Collapsed", "Formatted", "Raw"}, options.toolDisplay.ordinal(),
+                i -> options.toolDisplay = ToolDisplay.values()[i]);
         String[] effortLabels = efforts();
         int effortIndex = Math.max(0, java.util.Arrays.asList(effortLabels).indexOf(pendingEffort[0]));
         TextView effortValue = optionRow(panel, "Effort", "Default follows the mode. Qwen4 Coder starts at Low and Chat starts at High. Off turns thinking off.",
@@ -10914,6 +10913,7 @@ public final class ChatActivity extends Activity implements FaceStage {
         updateNotice.run();
         calloBox.setOnCheckedChangeListener((v, checked) -> updateNotice.run());
         ChatOptions options = ChatOptions.read(getPreferences(0), coderMode());
+        ToolDisplay originalDisplay = options.toolDisplay;
         int previousContext = options.context;
         final String[] pendingEffort = {selectedEffort()};
         addChatOptions(modelCard, options, coderBox, updateNotice, pendingEffort);
@@ -11822,7 +11822,8 @@ public final class ChatActivity extends Activity implements FaceStage {
                 applyEngineEnv(fastMode);
                 clearChat();
             }
-            for (ChatDisclosure tool : toolViews) tool.setRaw(options.rawTools);
+            if (options.toolDisplay != originalDisplay)
+                for (ChatDisclosure tool : toolViews) tool.setToolDisplay(options.toolDisplay);
             refreshEffort();
             setStatus(fastMode ? "Settings saved · Fast Mode" : "Settings saved · Exact Mode", DOT_READY, false);
             if (pack != packWas) {

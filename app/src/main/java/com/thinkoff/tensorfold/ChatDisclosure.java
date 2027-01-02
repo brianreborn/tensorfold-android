@@ -60,10 +60,11 @@ final class ChatDisclosure {
         header.setMinimumWidth(0);
         header.setOnClickListener(v -> {
             touched = true;
-            expand(!expanded);
+            if (isTool) setToolDisplay(mode.next());
+            else expand(!expanded);
         });
         body.setOnClickListener(v -> {
-            if (expanded && !body.hasSelection()) {
+            if (!isTool && expanded && !body.hasSelection()) {
                 touched = true;
                 expand(false);
             }
@@ -130,23 +131,27 @@ final class ChatDisclosure {
 
     private void setChip(String symbol, boolean open) {
         icon = symbol;
-        header.setText(symbol + (open ? " ▾" : " ▸"));
+        header.setText(symbol + (open ? isTool && mode == ToolDisplay.RAW ? " ▾ Raw" : " ▾" : " ▸"));
         androidx.core.view.ViewCompat.setStateDescription(header, open ? "Expanded" : "Collapsed");
         CharSequence previewText = preview.getText();
         String previewPart = previewText == null || previewText.length() == 0 ? "" : ", " + previewText;
         String description = (symbol.equals("🔧") ? "Tool call" : "Thinking")
                 + " details, tap to " + (open ? "collapse" : "expand")
                 + (isTool ? ", " + summary : previewPart);
-        summaryRow.setContentDescription(description);
-        header.setContentDescription(null);
+        if (isTool) {
+            String state = mode == ToolDisplay.RAW ? "Raw" : open ? "Formatted" : "Collapsed";
+            String action = mode == ToolDisplay.RAW ? "collapse" : open ? "show raw" : "show formatted";
+            description = "Tool call details, " + state + ", tap to " + action + ", " + summary;
+        }
+        summaryRow.setContentDescription(null);
+        header.setContentDescription(description);
         androidx.core.view.ViewCompat.setImportantForAccessibility(
-                header, androidx.core.view.ViewCompat.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                header, androidx.core.view.ViewCompat.IMPORTANT_FOR_ACCESSIBILITY_YES);
         header.setSelected(open);
     }
 
     private void expand(boolean open) {
         expanded = open;
-        if (format != null) format.setVisibility(open && isTool ? View.VISIBLE : View.GONE);
         if (drawer != null) drawer.cancel();
         scroller.setVisibility(View.VISIBLE);
         if (open && content != null) {
@@ -282,7 +287,7 @@ final class ChatDisclosure {
     }
 
     private void setDetailText(String plain) {
-        if (isTool && raw) { body.setText(plain); return; }
+        if (isTool && mode == ToolDisplay.RAW) { body.setText(plain); return; }
         CharSequence rendered = isTool ? ChatActivity.styledTool(body.getContext(), plain)
                 : ChatActivity.styledThought(body.getContext(), plain);
         setDetailText(rendered);
@@ -291,8 +296,7 @@ final class ChatDisclosure {
     private final java.util.SortedMap<Integer, ChatDetails> calls = new java.util.TreeMap<>();
     private String summary = "";
     private String progress = "";
-    private boolean raw;
-    private Button format;
+    private ToolDisplay mode = ToolDisplay.COLLAPSED;
 
     /** Finished/total for the live status bar. Empty until this disclosure has shown a tool. */
     String progress() { return progress; }
@@ -300,21 +304,20 @@ final class ChatDisclosure {
     /** True while a call in this group is queued, waiting for approval, or running. */
     boolean toolLive() { return isTool && working; }
 
-    void setRaw(boolean value) {
-        if (calls.isEmpty() || value == raw) return;
-        raw = value;
-        renderTool();
+    void setToolDisplay(ToolDisplay value) {
+        if (calls.isEmpty() || mode == value) return;
+        mode = value;
+        if (mode != ToolDisplay.COLLAPSED) renderTool();
+        if (expanded && mode != ToolDisplay.COLLAPSED) {
+            if (drawer != null) drawer.cancel();
+            finishDrawer();
+            setChip(icon, true);
+        } else {
+            expand(mode != ToolDisplay.COLLAPSED);
+        }
     }
 
     private void renderTool() {
-        if (format == null) {
-            format = new Button(panel.getContext());
-            format.setAllCaps(false);
-            format.setOnClickListener(v -> setRaw(!raw));
-            panel.addView(format, panel.indexOfChild(body));
-        }
-        format.setVisibility(expanded ? View.VISIBLE : View.GONE);
-        format.setText(raw ? "Show formatted" : "Show raw");
         body.setTextIsSelectable(true);
         content = () -> {
             StringBuilder out = new StringBuilder();
@@ -322,7 +325,7 @@ final class ChatDisclosure {
                 if (out.length() > 0) out.append("\n\n");
                 if (item.total > 1) out.append(item.position).append('/').append(item.total)
                         .append(" · ").append(errorAttention(item.state)).append('\n');
-                out.append(item.display(raw));
+                out.append(item.display(mode == ToolDisplay.RAW));
             }
             return out.toString();
         };
@@ -332,7 +335,8 @@ final class ChatDisclosure {
         }
     }
 
-    void tool(ChatDetails details, boolean open, boolean rawTools) {
+    void tool(ChatDetails details, ToolDisplay initial) {
+        if (!initialized) mode = initial;
         isTool = true;
         applyToolLook();
         calls.put(details.position, details);
@@ -359,11 +363,10 @@ final class ChatDisclosure {
         if (details.total == 1) status = details.summary(status);
         summary = label + " · " + errorAttention(status);
         setChip("🔧", expanded);
-        raw = rawTools;
         setPreview(summary, false);
         renderTool();
         setWorking(pending);
-        initialize(open);
+        initialize(mode != ToolDisplay.COLLAPSED);
         if (expanded && content != null) {
             setDetailText(content.get());
             content = null;

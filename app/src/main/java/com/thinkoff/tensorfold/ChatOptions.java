@@ -57,7 +57,8 @@ final class ChatOptions {
 
     boolean coder;
     int context = CHAT_CONTEXT, input, reply, calls = DEFAULT_CALLS;
-    boolean rawTools, expandTools, continueAfterLoop = true;
+    ToolDisplay toolDisplay = ToolDisplay.COLLAPSED;
+    boolean continueAfterLoop = true;
     boolean qwenThinkNewline;
     ThinkingDisplay thinkingDisplay = ThinkingDisplay.COLLAPSED;
     int thinkingLimit = 8*K;
@@ -75,8 +76,8 @@ final class ChatOptions {
         o.input = valid(inputs(coder), p.getInt(coder ? "coder_input" : "chat_input", 0), 0);
         o.reply = valid(replies(coder), p.getInt(coder ? "coder_reply" : "chat_reply", 0), 0);
         o.calls = valid(CALLS, p.getInt("coder_calls", DEFAULT_CALLS), DEFAULT_CALLS);
-        o.rawTools = p.getBoolean("raw_tools", false);
-        o.expandTools = p.getBoolean("expand_tool_calls", false);
+        o.toolDisplay = ToolDisplay.fromPreferences(p.getBoolean("expand_tool_calls", false),
+                p.getBoolean("raw_tools", false));
         String thinking = p.getString("thinking_display", "");
         if (!thinking.isEmpty()) {
             for (ThinkingDisplay d : ThinkingDisplay.values()) if (d.name().equals(thinking)) o.thinkingDisplay = d;
@@ -102,7 +103,8 @@ final class ChatOptions {
         return e.putInt(prefix + "context", context).putInt(prefix + "input", input)
                 .putInt("repeat_pattern", pattern).putString("repeat_guard", guard.name())
                 .putInt(prefix + "reply", reply).putInt("coder_calls", calls)
-                .putBoolean("raw_tools", rawTools).putBoolean("expand_tool_calls", expandTools).putString("thinking_display", thinkingDisplay.name())
+                .putBoolean("raw_tools", toolDisplay == ToolDisplay.RAW)
+                .putBoolean("expand_tool_calls", toolDisplay != ToolDisplay.COLLAPSED).putString("thinking_display", thinkingDisplay.name())
                 .putInt("thinking_limit", thinkingLimit).remove("keep_thinking")
                 .putBoolean("continue_after_thought_loop", continueAfterLoop)
                 .putBoolean(prefix + "qwen4_think_newline", qwenThinkNewline)
