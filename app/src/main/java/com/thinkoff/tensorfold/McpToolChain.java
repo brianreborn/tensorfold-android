@@ -19,6 +19,23 @@ final class McpToolChain {
 
     private McpToolChain() {}
 
+    static boolean usesRegistry(JSONObject saved) {
+        if (saved.has("mcp_registry")) return saved.optBoolean("mcp_registry");
+        JSONArray history = saved.optJSONArray("history");
+        JSONObject system = history == null ? null : history.optJSONObject(0);
+        if (system == null || !"system".equals(system.optString("role"))) return false;
+        String prompt = system.optString("content");
+        return prompt.contains("MCP servers and tools:") || prompt.contains("### MCP servers")
+                || prompt.contains("### Tool provider registry") || prompt.contains("## Demand-loaded tool registry");
+    }
+
+    // Only discovery is idempotent. Normalize the optional filters and boolean examples flag.
+    static String discoveryKey(String name, JSONObject args) {
+        return new JSONArray().put(name).put(args.optString("name").trim().toLowerCase(java.util.Locale.ROOT))
+                .put(args.optString("description").trim().toLowerCase(java.util.Locale.ROOT))
+                .put(args.optBoolean("examples")).toString();
+    }
+
     /** Counts completed calls in the current user turn; only the per-request limit can stop a new call. */
     static String stopReason(JSONArray history, String fullName, Map<String, String> args, int limit) {
         return stopReason(history, fullName, new JSONObject(args), limit);

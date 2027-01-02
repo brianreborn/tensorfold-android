@@ -17,6 +17,7 @@ final class ChatDetails {
     private static final String PREFIX = "MCP · ";
     final String thought, name, result;
     final JSONObject arguments;
+    String rawResult;
     int position = 1, total = 1;
     String state = "done";
 
@@ -29,6 +30,7 @@ final class ChatDetails {
 
     void saveDisplay(JSONObject bubble) throws JSONException {
         if (total > 1) bubble.put("position", position).put("total", total);
+        if (rawResult != null) bubble.put("tool_raw", rawResult);
         if (!"done".equals(state)) bubble.put("tool_state", state);
     }
 
@@ -46,7 +48,7 @@ final class ChatDetails {
 
     String display(boolean raw) {
         String output = result == null ? "" : result;
-        if (raw) return name + "\n" + arguments + "\n" + output;
+        if (raw) return name + "\n" + arguments + "\n" + (rawResult == null ? output : rawResult);
         return (total > 1 ? name : label()) + "\n\nArguments\n" + pretty(arguments.toString())
                 + "\n\nResult\n" + (output.isEmpty() ? "(empty)" : pretty(output));
     }
@@ -96,6 +98,28 @@ final class ChatDetails {
                 }
                 continue;
             }
+            // Older built-in dispatch failures have no tool_call_id. Only associate adjacent
+            // failures with the exact linked assistant message, never by bubble position.
+            if (output != null && output.has("id") && "assistant".equals(output.optString("role"))
+                    && !output.has("tool_calls") && i + 1 < history.length()) {
+                JSONObject next = history.optJSONObject(i + 1);
+                if (next != null && "tool".equals(next.optString("role"))
+                        && next.optString("content").startsWith("Not done: there is no tool ")) {
+                    String frame = output.optString("content");
+                    StringBuilder errors = new StringBuilder();
+                    for (int j = i + 1; j < history.length(); j++) {
+                        JSONObject row = history.optJSONObject(j);
+                        if (row == null || !"tool".equals(row.optString("role")) || row.has("tool_call_id")) break;
+                        errors.append(row.optString("content")).append('\n');
+                    }
+                    ChatDetails legacyFailure = new ChatDetails(output.optString("reasoning_content"),
+                            "Unresolved calls", new JSONObject(java.util.Collections.singletonMap("request", frame)),
+                            errors.toString().trim());
+                    legacyFailure.state = "unresolved";
+                    byId.put(output.optString("id"), legacyFailure);
+                    continue;
+                }
+            }
             ChatDetails d = read(history, i);
             if (d == null) continue;
             String id = history.optJSONObject(i).optString("id");
@@ -111,8 +135,9 @@ final class ChatDetails {
             JSONObject attempt = b.optJSONObject("attempt");
             if (attempt != null) d = new ChatDetails(d == null ? "" : d.thought, attempt.optString("name"),
                     attempt.optJSONObject("arguments"), b.optString("text"));
+            if (d != null && b.has("tool_raw")) d.rawResult = b.optString("tool_raw");
             if (d != null) found.put(i, d.display(b.optInt("position", 1), b.optInt("total", 1),
-                    b.optString("tool_state", attempt == null ? "done" : "stopped")));
+                    b.optString("tool_state", attempt == null ? d.state : "stopped")));
             else if (!b.has("message_id") && b.optString("text").startsWith(PREFIX)) labels.add(i);
         }
         if (labels.size() != legacy.size()) return found;

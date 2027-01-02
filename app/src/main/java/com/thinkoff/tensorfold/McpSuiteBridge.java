@@ -33,10 +33,11 @@ final class McpSuiteBridge {
                     .put("namespace_prefix", provider.namespace + "__")
                     .put("description", provider.description)
                     .put("enabled", provider.active)
+                    .put("availability", availability(s, provider))
                     .put("tool_count", provider.toolCount == null ? JSONObject.NULL : provider.toolCount));
         }
         result.put("servers", servers);
-        return report(s, result);
+        return result.toString();
     }
 
     static String listTools(Context ctx, String argsJson) throws Exception {
@@ -53,7 +54,7 @@ final class McpSuiteBridge {
             tools.put(toolJson(s, b, args.optBoolean("examples")));
         }
         result.put("tools", tools);
-        return report(s, result);
+        return scoped(s, result, filter);
     }
 
     static String searchTools(Context ctx, String argsJson) throws Exception {
@@ -71,7 +72,7 @@ final class McpSuiteBridge {
             if (!description.isEmpty() && !ToolGlob.matches(description, b.operation.getDescription())) continue;
             tools.put(toolJson(s, b, args.optBoolean("examples")));
         }
-        return report(s, new JSONObject(ToolDiscovery.searchResult(tools, args)));
+        return scoped(s, new JSONObject(ToolDiscovery.searchResult(tools, args)), name);
     }
 
     private static JSONObject toolJson(McpSettings.Selected s, McpSettings.Binding b, boolean examples) throws Exception {
@@ -100,10 +101,24 @@ final class McpSuiteBridge {
         return s;
     }
 
-    private static String report(McpSettings.Selected suite, JSONObject result) throws Exception {
-        if (!suite.namesComplete) {
-            result.put("incomplete", true);
-            result.put("errors", new JSONObject(suite.errors));
+    private static String availability(McpSettings.Selected suite, McpSettings.ProviderInfo provider) {
+        if (!provider.active) return "disabled";
+        if (suite.errors.containsKey(provider.namespace + "__")) return "unavailable";
+        return provider.contacted ? "available" : "unknown";
+    }
+
+    // Only an explicit namespace can turn provider health into a discovery diagnostic.
+    private static String scoped(McpSettings.Selected suite, JSONObject result, String filter) throws Exception {
+        String target = filter.toLowerCase(java.util.Locale.ROOT);
+        for (String prefix : suite.errors.keySet()) {
+            if (!prefix.endsWith("__")) continue;
+            String key = prefix.toLowerCase(java.util.Locale.ROOT);
+            if (target.startsWith(key) || target.equals(key.substring(0, key.length() - 2))) {
+                result.remove("hint");
+                result.put("provider", prefix).put("availability", "unavailable")
+                        .put("message", suite.errors.get(prefix));
+                break;
+            }
         }
         return result.toString();
     }

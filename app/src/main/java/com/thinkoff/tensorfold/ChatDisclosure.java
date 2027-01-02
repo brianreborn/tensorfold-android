@@ -146,6 +146,7 @@ final class ChatDisclosure {
 
     private void expand(boolean open) {
         expanded = open;
+        if (format != null) format.setVisibility(open && isTool ? View.VISIBLE : View.GONE);
         if (drawer != null) drawer.cancel();
         scroller.setVisibility(View.VISIBLE);
         if (open && content != null) {
@@ -290,6 +291,7 @@ final class ChatDisclosure {
     private String summary = "";
     private String progress = "";
     private boolean raw;
+    private Button format;
 
     /** Finished/total for the live status bar. Empty until this disclosure has shown a tool. */
     String progress() { return progress; }
@@ -304,6 +306,14 @@ final class ChatDisclosure {
     }
 
     private void renderTool() {
+        if (format == null) {
+            format = new Button(panel.getContext());
+            format.setAllCaps(false);
+            format.setOnClickListener(v -> setRaw(!raw));
+            panel.addView(format, panel.indexOfChild(body));
+        }
+        format.setVisibility(expanded ? View.VISIBLE : View.GONE);
+        format.setText(raw ? "Show formatted" : "Show raw");
         body.setTextIsSelectable(true);
         content = () -> {
             StringBuilder out = new StringBuilder();
@@ -333,8 +343,9 @@ final class ChatDisclosure {
                 case "running": case "approval": pending = true; status = item.state; break;
                 case "queued": break;
                 case "done": finished++; break;
-                case "error": finished++; status = "error"; break;
-                case "skipped": case "stopped": status = "stopped"; break;
+                case "error": case "unknown": case "unresolved": case "truncated": case "unsupported":
+                    finished++; status = item.state; break;
+                case "skipped": case "stopped": if ("done".equals(status)) status = "stopped"; break;
             }
         }
         if (!pending && finished < details.total && status.equals("done"))
@@ -342,6 +353,8 @@ final class ChatDisclosure {
         String label = details.total == 1 ? details.name.substring(details.name.indexOf("__") < 0
                 ? 0 : details.name.indexOf("__") + 2) : "tools";
         progress = finished + "/" + details.total;
+        if ("unresolved".equals(status)) status = "not dispatched";
+        if ("unknown".equals(status)) status = "outcome unknown";
         summary = label + " · " + errorAttention(status);
         setChip("🔧", expanded);
         raw = rawTools;

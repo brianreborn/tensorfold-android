@@ -41,19 +41,17 @@ class Remote(override val url:String,private val secret:String) : McpLink {
         Operation(it.name,it.description.orEmpty().take(500),Json.encodeToString(it.inputSchema))
     }
     override fun list()=session {catalog(it)}
-    override fun invoke(op:Operation,args:String):String=session { c ->
+    override fun invoke(op:Operation,args:String):String = invokeResult(op, args).model
+
+    fun invokeResult(op:Operation,args:String):ToolOutcome = session { c ->
         val current=catalog(c).single {it.name==op.name}
         check(current.schema==op.schema)
         val obj=Json.parseToJsonElement(args).jsonObject
         val response=c.callTool(CallToolRequest(CallToolRequestParams(name=op.name,arguments=obj)))
         val text=response.content.filterIsInstance<TextContent>().joinToString("\n"){it.text}
-        val body = ToolResult.transport(text.ifBlank { response.structuredContent?.toString().orEmpty() })
-        // MCP execution errors are tool results. The caller can inspect them and correct the arguments.
-        when {
-            response.isError == true -> "Tool error: " + body.ifBlank { "No details returned." }
-            body.isBlank() && response.content.any { it !is TextContent } ->
-                "Tool returned non-text content that this client cannot display."
-            else -> body
-        }
+        val structured = response.structuredContent?.toString().orEmpty()
+        val body = ToolResult.transport(text.ifBlank { structured })
+        ToolOutcome.remote(body, structured, response.isError == true,
+            body.isBlank() && response.content.any { it !is TextContent })
     }
 }

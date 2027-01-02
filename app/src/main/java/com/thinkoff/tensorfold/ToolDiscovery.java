@@ -23,6 +23,7 @@ final class ToolDiscovery {
         int budget = resultBudget(promptBudget);
         if (ChatContext.tokens(result) <= budget) return result;
         JSONObject parsed = new JSONObject(result);
+        if ("unavailable".equals(parsed.optString("availability"))) return result;
         JSONArray matches = parsed.getJSONArray("tools");
         JSONArray names = new JSONArray();
         JSONObject index = new JSONObject().put("matched", matches.length()).put("names", names)

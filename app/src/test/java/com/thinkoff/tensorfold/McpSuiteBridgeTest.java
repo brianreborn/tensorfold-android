@@ -88,12 +88,18 @@ public class McpSuiteBridgeTest {
             String filter = "{\"name\":\"missing\"}";
             Assert.assertFalse(new JSONObject(McpSuiteBridge.searchTools(null, filter)).has("errors"));
             s.failed("missing__", "Provider unavailable");
-            for (String value : new String[]{McpSuiteBridge.searchTools(null, filter),
-                    McpSuiteBridge.listTools(null, filter), McpSuiteBridge.listServers(null),
-                    ToolDiscovery.forModel(McpSuiteBridge.listTools(null, "{}"), 512)}) {
+            Assert.assertEquals("unavailable", new JSONObject(McpSuiteBridge.listTools(null, filter))
+                    .getString("availability"));
+            JSONObject scoped = new JSONObject(McpSuiteBridge.searchTools(null, "{\"name\":\"missing__*\"}"));
+            Assert.assertEquals("unavailable", scoped.getString("availability"));
+            Assert.assertFalse(scoped.has("hint"));
+            JSONObject found = new JSONObject(McpSuiteBridge.searchTools(null, "{\"name\":\"*echo*\"}"));
+            Assert.assertEquals(1, found.getJSONArray("tools").length());
+            for (String value : new String[]{found.toString(), McpSuiteBridge.searchTools(null, "{\"name\":\"*absent*\"}"),
+                    McpSuiteBridge.listServers(null), ToolDiscovery.forModel(McpSuiteBridge.listTools(null, "{}"), 512)}) {
                 JSONObject result = new JSONObject(value);
-                Assert.assertTrue(result.getBoolean("incomplete"));
-                Assert.assertEquals("Provider unavailable", result.getJSONObject("errors").getString("missing__"));
+                Assert.assertFalse(result.has("incomplete"));
+                Assert.assertFalse(result.has("errors"));
             }
         } finally {
             McpSettings.selected = null;

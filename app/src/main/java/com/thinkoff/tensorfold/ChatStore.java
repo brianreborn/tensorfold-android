@@ -89,12 +89,20 @@ final class ChatStore {
     static void save(File dir, String id, JSONArray history, JSONArray bubbles, boolean canvas, String canvasHtml,
             JSONArray requestContext, int requestBudget, int replyLimit, String requestModel, String requestModelId,
             CodingWorkspace workspace, boolean drawingOnly) {
+        save(dir, id, history, bubbles, canvas, canvasHtml, requestContext, requestBudget, replyLimit,
+                requestModel, requestModelId, workspace, drawingOnly, null);
+    }
+
+    static void save(File dir, String id, JSONArray history, JSONArray bubbles, boolean canvas, String canvasHtml,
+            JSONArray requestContext, int requestBudget, int replyLimit, String requestModel, String requestModelId,
+            CodingWorkspace workspace, boolean drawingOnly, Boolean registry) {
         if (!validId(id)) return;
         try {
             File f = new File(chatsDir(dir), id + ".json");
             long created = Long.parseLong(id);
             JSONObject o = new JSONObject()
                     .put("version", 2)
+                    .put("mcp_registry", registry)
                     .put("id", id)
                     .put("title", titleOf(bubbles))
                     .put("created", created)
