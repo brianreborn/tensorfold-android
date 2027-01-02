@@ -52,6 +52,7 @@ final class ChatDetails {
         try {
             JSONObject payload = new JSONObject(result);
             if ("unavailable".equals(payload.optString("availability"))) return "provider unavailable";
+            if ("disabled".equals(payload.optString("availability"))) return "provider disabled";
             JSONArray tools = payload.optJSONArray("tools");
             int count = payload.optInt("matched", tools == null ? -1 : tools.length());
             if (count >= 0) return count + (count == 1 ? " match" : " matches");

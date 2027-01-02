@@ -199,12 +199,20 @@ final class AgentTools {
         List<int[]> spans = new ArrayList<>();
         List<Call> found = new ArrayList<>();
         Matcher m = BLOCK.matcher(reply);
+        int rejectedEnd = -1;
         while (m.find()) {
             // A second frame may follow the first on the same line. Only extend an
             // already accepted call sequence, never an example or quoted block.
             boolean adjacent = !spans.isEmpty()
                     && reply.substring(spans.get(spans.size() - 1)[1], m.start()).trim().isEmpty();
-            if (!adjacent && quotedExample(reply, m.start())) continue;
+            boolean followsExample = rejectedEnd >= 0 && reply.substring(rejectedEnd, m.start()).trim().isEmpty();
+            boolean wrapped = reply.startsWith("<tool_call>", m.start()) && m.group().endsWith("</tool_call>")
+                    && m.group().contains("</function>");
+            if (followsExample || (!adjacent && quotedExample(reply, m.start(), wrapped))) {
+                rejectedEnd = m.end();
+                continue;
+            }
+            rejectedEnd = -1;
             Map<String, String> args = new LinkedHashMap<>();
             Matcher p = PARAM.matcher(m.group(2));
             while (p.find()) args.put(p.group(1), p.group(2).trim());
@@ -438,16 +446,22 @@ final class AgentTools {
      * inline `code` span, or right after "for example:" or the like.
      */
     static boolean quotedExample(String s, int at) {
+        return quotedExample(s, at, false);
+    }
+
+    private static boolean quotedExample(String s, int at, boolean wrapped) {
         if (insideFence(s, at)) return true;
         int lineStart = s.lastIndexOf('\n', at - 1) + 1;
-        // Text before it on its line makes it an example, unless that text is a finished sentence ("Sure! " then the
-        // call, when the engine dropped the <tool_call> line break). A call inside an open inline code span is quoted.
+        // A complete wrapper delimits its own start, even directly after prose.
+        // Keep the sentence boundary heuristic for the looser, unwrapped spellings.
         String lead = s.substring(lineStart, at).trim();
-        if (!lead.isEmpty() && (insideInlineCode(s, lineStart, at)
-                || !(lead.endsWith(".") || lead.endsWith("!") || lead.endsWith("?")))) {
+        if (insideInlineCode(s, lineStart, at) || EXAMPLE_LEAD.matcher(lead).find()) return true;
+        if (wrapped && (lead.startsWith(">") || ConnectTools.exampleLead(lead))) return true;
+        if (!wrapped && !lead.isEmpty() && !(lead.endsWith(".") || lead.endsWith("!") || lead.endsWith("?")))
             return true;
-        }
         String before = s.substring(0, lineStart).replace("<tool_call>", "").replace("</tool_call>", "").trim();
+        if (wrapped && lead.isEmpty() && ConnectTools.exampleLead(before.substring(before.lastIndexOf('\n') + 1)))
+            return true;
         return EXAMPLE_LEAD.matcher(before).find();
     }
 
@@ -680,7 +694,7 @@ final class AgentTools {
     }
 
     /** Sent as a user turn, unseen, after such a reply. On the iPhone the model then made the call it had claimed. */
-    static final String ANSWER_NOW = "[App] You already have that tool's result above. Answer the user now from it, in plain words. Do not call a tool.";
+    static final String ANSWER_NOW = "[App] A repeated call was skipped. Report what the previous results establish, including any failures. Do not call a tool.";
     static final String NUDGE = "[App] No tool was called, so nothing has been done yet. Call the tool now for what you just said you did."
             + " Reply only with the call, in this form:\n" + BridgesCore.CALL_FORM;
 

@@ -34,6 +34,7 @@ final class McpSuiteBridge {
                     .put("description", provider.description)
                     .put("enabled", provider.active)
                     .put("availability", availability(s, provider))
+                    .put("message", s.errors.get(provider.namespace + "__"))
                     .put("tool_count", provider.toolCount == null ? JSONObject.NULL : provider.toolCount));
         }
         result.put("servers", servers);
@@ -72,7 +73,7 @@ final class McpSuiteBridge {
             if (!description.isEmpty() && !ToolGlob.matches(description, b.operation.getDescription())) continue;
             tools.put(toolJson(s, b, args.optBoolean("examples")));
         }
-        return scoped(s, new JSONObject(ToolDiscovery.searchResult(tools, args)), name);
+        return scoped(s, new JSONObject().put("tools", tools), name);
     }
 
     private static JSONObject toolJson(McpSettings.Selected s, McpSettings.Binding b, boolean examples) throws Exception {
@@ -110,18 +111,30 @@ final class McpSuiteBridge {
     // Only an explicit namespace can turn provider health into a discovery diagnostic.
     private static String scoped(McpSettings.Selected suite, JSONObject result, String filter) throws Exception {
         String target = filter.toLowerCase(java.util.Locale.ROOT);
+        // A broad glob may also match a healthy tool. Never annotate a successful
+        // match with another provider's status.
+        if (target.isEmpty() || target.contains("|") || result.getJSONArray("tools").length() > 0)
+            return result.toString();
+        for (McpSettings.ProviderInfo p : suite.providers) {
+            if (!explicit(target, p.namespace) && !target.equalsIgnoreCase(p.name)) continue;
+            String status = availability(suite, p);
+            if ("disabled".equals(status) || "unavailable".equals(status)) {
+                return result.put("provider", p.namespace + "__").put("availability", status)
+                        .put("message", suite.errors.get(p.namespace + "__")).toString();
+            }
+        }
         for (String prefix : suite.errors.keySet()) {
-            if (!prefix.endsWith("__")) continue;
-            String key = prefix.toLowerCase(java.util.Locale.ROOT);
-            String namespace = key.substring(0, key.length() - 2);
-            if (target.contains("|")) continue;
-            if (target.startsWith(key) || target.equals(namespace) || target.equals(namespace + "*")) {
-                result.remove("hint");
+            if (prefix.endsWith("__") && explicit(target, prefix.substring(0, prefix.length() - 2))) {
                 result.put("provider", prefix).put("availability", "unavailable")
                         .put("message", suite.errors.get(prefix));
                 break;
             }
         }
         return result.toString();
+    }
+
+    private static boolean explicit(String target, String namespace) {
+        String key = namespace.toLowerCase(java.util.Locale.ROOT);
+        return target.startsWith(key + "__") || target.equals(key) || target.equals(key + "*");
     }
 }

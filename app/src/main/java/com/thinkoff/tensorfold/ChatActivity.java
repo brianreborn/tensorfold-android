@@ -8633,6 +8633,12 @@ public final class ChatActivity extends Activity implements FaceStage {
                     ? "Not dispatched. Provider " + prefix + " is unavailable. Check its connection in Settings."
                     : "Not dispatched. No available tool named " + c.name + ".");
             return;}
+        if (validated == null) {
+            end.accept(frame.isEmpty()
+                    ? "Not dispatched. The tool group could not be validated. No calls in this group ran."
+                    : "Not dispatched. The call format or arguments did not match the tool schema.");
+            return;
+        }
         int limit = reply.options.calls;
         String stop = McpToolChain.stopReason(history, binding.callName, arguments, limit);
         if (stop != null) {
@@ -8970,10 +8976,15 @@ public final class ChatActivity extends Activity implements FaceStage {
                         boolean failed =
                                 (binding.coding && !new JSONObject(result).optBoolean("ok", true)) ||
                                 (ManagedProviders.manages(binding) && new JSONObject(result).has("error"));
+                        String state = ToolOutcome.state(outcome, result, failed);
+                        if ("done".equals(state) && binding.coding && new JSONObject(result).optBoolean("truncated"))
+                            state = "truncated";
                         ChatDetails details = reply.toolDetails(reasoning, binding.callName, new JSONObject(callArgs),
-                                result, ToolOutcome.state(outcome, result, failed));
-                        if (outcome != null && !outcome.body.equals(result))
-                            details.rawResult = outcome.body;
+                                result, state);
+                        // Keep bounded pre-compaction payloads out of the model context.
+                        String original = outcome == null ? rawResult : outcome.body;
+                        if (!original.equals(result) && original.length() <= 100_000)
+                            details.rawResult = original;
                         JSONObject saved = new JSONObject().put("role","assistant")
                                 .put("text", prose.isEmpty() ? details.label() : prose)
                                 .put("tool_prose", !prose.isEmpty());

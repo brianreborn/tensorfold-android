@@ -612,7 +612,7 @@ final class ConnectServer {
                         }
                         if (lookups.length() > remaining) {
                             text.setLength(0);
-                            text.append("Tool discovery limit reached. Please ask a narrower question.");
+                            text.append("Tool discovery limit reached. No additional searches ran.");
                             pieces[0] = 0;
                             break;
                         }

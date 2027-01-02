@@ -24,7 +24,7 @@ UNICODE = re.compile(r"\r\n|[\r\n\v\f\x85\u2028\u2029]")
 
 
 class Fault(Exception):
-    def __init__(self, code, message, hint="Check the arguments and try again."):
+    def __init__(self, code, message, hint="Check the supplied arguments."):
         super().__init__(message)
         self.code, self.hint = code, hint
 
@@ -877,8 +877,15 @@ if __name__ == "__main__":
         signal.alarm(30 + (request["arguments"].get("timeout", 60)
                            if request["operation"] == "exec_shell_command" else 0))
         response = {"ok": True, **dispatch(request, json.loads(CATALOG))}
-        if len(packed(response)) > request["budget"]:
-            raise Fault("RESULT_TOO_LARGE", "Result exceeds the request budget", "Request a smaller range or fewer files.")
+        size = len(packed(response))
+        if size > request["budget"]:
+            # Dispatch has finished. Losing its payload must not imply a write failed.
+            if response["ok"] and not request["operation"].startswith("_") and request["operation"] != "set_working_directory":
+                response = dict(ok=True, truncated=True, content_omitted=True,
+                                reason="RESULT_TOO_LARGE", bytes=size)
+            else:
+                raise Fault("RESULT_TOO_LARGE", "Result exceeds the request budget",
+                            "The operation may have taken effect. Check the current state.")
     except Exception as error:
         response = failure(error)
     sys.stdout.buffer.write(packed(response))

@@ -16,16 +16,17 @@ final class ToolResult {
     }
 
     private static String oversized(String body) {
-        String message = "Result too large. Request fewer rows or a smaller range. "
-                + "Do not repeat a state-changing action.";
-        return "{\"ok\":false,\"truncated\":true,\"characters\":" + body.length()
-                + ",\"error\":{\"code\":\"RESULT_TOO_LARGE\",\"message\":" + JSONObject.quote(message) + "}}";
+        return "{\"truncated\":true,\"characters\":" + body.length()
+                + ",\"reason\":\"RESULT_TOO_LARGE\",\"content_omitted\":true}";
     }
 
     static boolean oversizedResult(String result) {
         if (!result.contains("RESULT_TOO_LARGE")) return false;
         try {
-            JSONObject error = new JSONObject(result).optJSONObject("error");
+            JSONObject envelope = new JSONObject(result);
+            if (envelope.optBoolean("content_omitted") && envelope.optBoolean("truncated")
+                    && "RESULT_TOO_LARGE".equals(envelope.optString("reason"))) return true;
+            JSONObject error = envelope.optJSONObject("error");
             return error != null && "RESULT_TOO_LARGE".equals(error.optString("code"));
         } catch (org.json.JSONException plainText) {
             return false;

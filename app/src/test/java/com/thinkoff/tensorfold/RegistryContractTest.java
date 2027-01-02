@@ -38,4 +38,56 @@ public class RegistryContractTest {
         assertTrue(ToolOutcome.remote("message", new JSONObject().put("ok",false).toString(), false, false).failed);
         assertEquals("truncated", ToolOutcome.state(null, ToolResult.transport(new String(new char[100001])), false));
     }
+
+    @Test public void completeWrapperDelimitsProseWithoutANewline() throws Exception {
+        String frame = "<tool_call>\n<function=termux__run>\n<parameter=cmd>\npwd\n</parameter>\n"
+                + "<parameter=confirmed>\ntrue\n</parameter>\n</function>\n</tool_call>";
+        String schema = "{\"type\":\"object\",\"properties\":{\"cmd\":{\"type\":\"string\"},"
+                + "\"confirmed\":{\"type\":\"boolean\"}},\"required\":[\"cmd\"]}";
+        for (String lead : new String[]{"Let me start by checking:", "Checking now", "Checking now.\n"}) {
+            String text = lead + frame;
+            AgentTools.Parsed parsed = AgentTools.parse(text);
+            assertEquals(1, parsed.calls.size());
+            assertEquals(lead.trim(), parsed.text);
+            JSONObject args = ConnectTools.localArguments(text, parsed.calls.get(0).name, schema);
+            assertEquals(Boolean.TRUE, args.get("confirmed"));
+            assertEquals("pwd", args.getString("cmd"));
+        }
+        for (String text : new String[]{"Example: " + frame, "For instance:\n" + frame,
+                "Here is the syntax:" + frame, "> " + frame, "Do not execute:" + frame,
+                "Sample:\n" + frame, "Example: " + frame + frame, "~~~\n" + frame + "\n~~~",
+                "Use " + (char)96 + frame + (char)96, "Checking:" + frame + " more prose",
+                "Checking:" + frame.replace("</tool_call>", "")})
+            assertTrue(text, AgentTools.parse(text).calls.isEmpty());
+        assertNull(ConnectTools.localArguments("Checking:" + frame.replace("true","oops"), "termux__run", schema));
+    }
+
+    @Test public void discoveryCompactionReportsFactsAndPreservesCombinedGlobs() throws Exception {
+        JSONObject body = AgentRpcTest.request();
+        body.getJSONArray("tools").getJSONObject(0).getJSONObject("function")
+                .put("description", "Read the file " + "x".repeat(2000));
+        AgentRpc rpc = new AgentRpc(body);
+        JSONObject filters = new JSONObject().put("name","*EST-?|other").put("description","read*|find*");
+        JSONObject compact = new JSONObject(rpc.runDiscovery("search_tools", filters, 2048));
+        assertEquals("test-1", compact.getJSONArray("names").getString(0));
+        assertEquals(1, compact.getInt("matched"));
+        assertTrue(compact.getBoolean("schemas_omitted"));
+        assertEquals("token_budget", compact.getString("reason"));
+        assertFalse(compact.has("details"));
+        JSONObject full = new JSONObject(rpc.runDiscovery("search_tools", filters, 49152));
+        assertTrue(full.getJSONArray("tools").getJSONObject(0).has("input_schema"));
+        assertFalse(full.has("schemas_omitted"));
+        JSONObject none = new JSONObject(rpc.runDiscovery("search_tools", filters.put("description","write*"), 49152));
+        assertEquals(0, none.getJSONArray("tools").length());
+        assertFalse(none.has("hint"));
+    }
+
+    @Test public void anOmittedPayloadDoesNotClaimTheActionFailed() throws Exception {
+        String result = ToolResult.forModel("x".repeat(2000), 512);
+        JSONObject omitted = new JSONObject(result);
+        assertTrue(omitted.getBoolean("content_omitted"));
+        assertFalse(omitted.has("ok"));
+        assertFalse(omitted.has("error"));
+        assertTrue(ToolResult.oversizedResult(result));
+    }
 }

@@ -40,6 +40,10 @@ All three discovery calls accept optional `examples` (boolean, default `false`).
 
 The discovery schemas include every accepted field and reject undeclared fields. `name` and `description` are optional strings. `examples` is an optional boolean that defaults to `false`. Only `search_tools` accepts `description`; provider and tool listing accept `name` and `examples`. The system prompt prints the live JSON Schema, including the field descriptions and `additionalProperties: false`, so its argument documentation follows the registered tool definitions.
 
+An empty search returns `tools: []`. Provider listings show availability. When an explicit provider is disabled or unavailable, its empty result also includes that status. Unrelated provider errors stay out of discovery results.
+
+If the schemas exceed the model's token budget, the model receives `matched`, `names`, `schemas_omitted: true` and `reason: "token_budget"`. Compare the length of `names` with `matched` to check coverage. Both glob filters remain usable. Compact results alone do not activate action schemas.
+
 ### Android downloads in NewTermux
 
 Use `termux__download` to queue a download with Android. For a file the agent must read or compile in a particular directory, use `curl -fL` through an approved shell command and choose a writable NewTermux path. Shell downloads work without the companion.
@@ -83,7 +87,7 @@ When a lookup needs approval, the chat waits for a decision. The [reply smoke te
 
 Thinking text that says “I will call …” is only model narration. A tool runs only when the response contains a parsed tool-call block. The chat keeps thinking separate from the answer and does not treat hypothetical tool names in thinking as calls.
 
-During streaming, **↓** / **⏸** in the status row controls whether new output moves the chat. Scrolling upward pauses; tap **⏸** or return to the bottom to resume. Jump to top is in the chat menu. Assistant text is selectable while it streams, and tool details can be copied in either pretty or raw view.
+During streaming, **↓** / **⏸** in the status row controls whether new output moves the chat. Scrolling upward pauses; tap **⏸** or return to the bottom to resume. Jump to top is in the chat menu. Assistant text is selectable while it streams. Tap the wrench to cycle through collapsed, formatted and raw views. Raw shows the stored payload before model compaction when it fits the 100,000-character storage limit. Larger results may retain only omission metadata.
 
 Call the returned `full_name` with the arguments described by `input_schema`. Use `bare_name` only when it is globally unique. The prompt shows `—` for an ambiguous name and `?` when discovery is incomplete. Repeat discovery if the catalog changes. See [how chat routes tools](chat-tools-framework.md).
 

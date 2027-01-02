@@ -35,6 +35,14 @@ class Project(unittest.TestCase):
             self.location["cwd"] = result["cwd"]
         return result
 
+    def test_completed_write_survives_result_compaction(self):
+        name = "d" * 180
+        reply = self.call("create_directory", path=name, budget=160)
+        self.assertTrue((self.root / name).is_dir())
+        self.assertTrue(reply["content_omitted"])
+        self.assertEqual(reply["reason"], "RESULT_TOO_LARGE")
+        self.assertNotIn("error", reply)
+
     def test_pipe_drain_after_capture_limit_and_exit(self):
         # Exceed both pipe capacities. A closed reader fails the child before the marker.
         producer = self.root / "streams.py"

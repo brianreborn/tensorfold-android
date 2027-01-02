@@ -16,18 +16,15 @@ final class ToolDiscovery {
     }
 
     static String forModel(String result, int promptBudget) throws JSONException {
-        return forModel(result, promptBudget, "search_tools");
-    }
-
-    static String forModel(String result, int promptBudget, String searchName) throws JSONException {
         int budget = resultBudget(promptBudget);
         if (ChatContext.tokens(result) <= budget) return result;
         JSONObject parsed = new JSONObject(result);
         if ("unavailable".equals(parsed.optString("availability"))) return result;
         JSONArray matches = parsed.getJSONArray("tools");
+        if (matches.length() == 0) return result;
         JSONArray names = new JSONArray();
         JSONObject index = new JSONObject().put("matched", matches.length()).put("names", names)
-                .put("details", "Pick one full name from names. Pass it to " + searchName + " as name. Omit description.");
+                .put("schemas_omitted", true).put("reason", "token_budget");
         if (parsed.optBoolean("incomplete")) {
             index.put("incomplete", true);
             index.put("errors", parsed.optJSONObject("errors"));
@@ -40,21 +37,6 @@ final class ToolDiscovery {
             names.put(name);
         }
         return index.toString();
-    }
-
-    static String searchResult(JSONArray tools, JSONObject filters) throws JSONException {
-        return searchResult(tools, filters, "search_tools");
-    }
-
-    static String searchResult(JSONArray tools, JSONObject filters, String searchName) throws JSONException {
-        JSONObject result = new JSONObject().put("tools", tools);
-        if (tools.length() == 0 && !filters.optString("description").trim().isEmpty()
-                && !filters.optString("name").trim().isEmpty()) {
-            result.put("hint", "No tool matched both filters. Retry " + searchName + " with just name. Omit description.");
-        } else if (tools.length() == 0) {
-            result.put("hint", "No matches. Try a partial name like *read* or a description like *weather*.");
-        }
-        return result.toString();
     }
 
     interface Functions {

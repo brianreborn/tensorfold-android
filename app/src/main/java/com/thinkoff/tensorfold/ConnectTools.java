@@ -1252,10 +1252,18 @@ final class ConnectTools {
         }
     }
 
-    /** Whether the words before it make {@code body} an example. The form the model was shown is one only after a heading. */
+    private static final Pattern QUOTED_CALL = Pattern.compile(
+            "(?i)\\b(?:do not|don't|never|not going to|would not|won't)\\s+(?:run|execute|send|call|invoke|use)\\b"
+                    + "|\\b(?:sample|illustration|demonstration|pseudocode|quoted|literal)\\b.*:\\s*$");
+
+    static boolean exampleLead(String line) {
+        return HEADING.matcher(line).matches() || LEAD.matcher(line).find() || QUOTED_CALL.matcher(line).find();
+    }
+
+    /** Whether the words before it make the call an example. */
     private static boolean explained(String reply, int start, String prefix, String body) {
         String line = prefix.substring(prefix.lastIndexOf('\n') + 1);
-        if (HEADING.matcher(line).matches()) return true;
+        if (HEADING.matcher(line).matches() || QUOTED_CALL.matcher(line).find()) return true;
         boolean marked = MARKUP.matcher(body).lookingAt();
         if (marked && (body.contains("</function>") || body.contains("</func>"))) return false;
         // Without <tool_call>, a tag or an indented block after words may be part of the explanation.

@@ -229,7 +229,7 @@ final class AgentRpc {
                     schemas.get(tool), args.optBoolean("examples")));
             matches.put(tool, clientTools.getJSONObject(i));
         }
-        String result = ToolDiscovery.forModel(ToolDiscovery.searchResult(rows, args, searchName), promptBudget, searchName);
+        String result = ToolDiscovery.forModel(new JSONObject().put("tools", rows).toString(), promptBudget);
         ToolDiscovery.activate(tools, result, ToolDiscovery.resultBudget(promptBudget), matches::get);
         return result;
     }
@@ -250,7 +250,7 @@ final class AgentRpc {
     }
     private JSONObject discoveryTool(String name){
         try{return new JSONObject().put("type","function").put("function",new JSONObject().put("name",name)
-            .put("description",name.equals(listName)?"List functions. Use {} for all or name for a provider.":"Find functions without running them. Use name for a full name, short name or provider, or description for a purpose like *weather*. Both filters must match if combined. Ignore case. * matches any text and ? one character.")
+            .put("description",name.equals(listName)?"List functions. Optional name matches a provider by case-insensitive glob. * matches any text, ? one character and | separates alternatives.":"Find functions without running them. Optional name and description are case-insensitive globs. Name matches a full name, short name or provider. Both filters must match if combined. * matches any text, ? one character and | separates alternatives.")
             .put("parameters",discoverySchema(name)));}
         catch(Exception impossible){throw new AssertionError(impossible);}
     }

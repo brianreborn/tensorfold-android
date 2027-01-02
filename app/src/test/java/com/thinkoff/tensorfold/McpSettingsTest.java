@@ -153,7 +153,9 @@ public class McpSettingsTest {
         Assert.assertTrue(p.contains("search by `name`"));
         Assert.assertTrue(p.contains("provider name or namespace"));
         Assert.assertTrue(p.contains("with every required argument"));
-        Assert.assertTrue(p.contains("A large result may contain only `names`; then search again using the exact full name"));
+        Assert.assertTrue(p.contains("schemas_omitted"));
+        Assert.assertTrue(p.contains("Narrow either glob or combine both filters"));
+        Assert.assertFalse(p.contains("search again using the exact full name"));
         Assert.assertTrue(p.contains("When a result includes a tool's `input_schema`, call that tool"));
         Assert.assertFalse(p.contains("your next call must be an action tool"));
         Assert.assertFalse(p.contains("One specific search is enough"));

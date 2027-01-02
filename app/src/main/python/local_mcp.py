@@ -54,12 +54,12 @@ _TOOLS = (
     },
     {
         "name": "search_tools",
-        "description": "Search the tool registry without running tools. Use name for a known tool or description for a purpose. Both filters must match if combined.",
+        "description": "Search the tool registry without running tools. Both name and description accept optional case-insensitive globs. Both filters must match if combined.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "name": {"type": "string", "description": "Optional tool name, provider name or namespace. Case-insensitive; * matches any text and ? matches one character. Try read_file or *read*."},
-                "description": {"type": "string", "description": "Optional glob for the tool's published description, for example *weather*. If name and description are both supplied, both must match."}
+                "description": {"type": "string", "description": "Optional case-insensitive glob for the published description. * matches any text, ? one character and | separates alternatives. If name and description are both supplied, both must match."}
             },
             "additionalProperties": False,
         },

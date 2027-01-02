@@ -103,7 +103,7 @@ final class ManagedProviders {
                 catalog.put(new JSONArray().put(op.getName()).put(op.getDescription()).put(op.getSchema()));
             }
             item.put("catalog",catalog).put("enabled",true);
-        } catch(Exception e){ error="Connection or catalog check failed. Saved disabled. Retry enable_tool_provider."; }
+        } catch(Exception e){ error="Connection or catalog check failed. Provider saved disabled."; }
         all.remove(c.key);
         if(!c.remove) all.put(c.target,item);
         if(!prefs(context).edit().putString("entries",all.toString()).commit()) throw new java.io.IOException();
