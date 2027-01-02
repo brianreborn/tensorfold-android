@@ -26,7 +26,7 @@ final class McpToolChain {
         if (system == null || !"system".equals(system.optString("role"))) return false;
         String prompt = system.optString("content");
         return prompt.contains("MCP servers and tools:") || prompt.contains("### MCP servers")
-                || prompt.contains("### Tool provider registry") || prompt.contains("## Demand-loaded tool registry");
+                || prompt.contains("### Tool registry discovery") || prompt.contains("### Tool provider registry") || prompt.contains("## Demand-loaded tool registry");
     }
 
     // Only discovery is idempotent. Normalize the optional filters and boolean examples flag.

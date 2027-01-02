@@ -113,7 +113,9 @@ final class McpSuiteBridge {
         for (String prefix : suite.errors.keySet()) {
             if (!prefix.endsWith("__")) continue;
             String key = prefix.toLowerCase(java.util.Locale.ROOT);
-            if (target.startsWith(key) || target.equals(key.substring(0, key.length() - 2))) {
+            String namespace = key.substring(0, key.length() - 2);
+            if (target.contains("|")) continue;
+            if (target.startsWith(key) || target.equals(namespace) || target.equals(namespace + "*")) {
                 result.remove("hint");
                 result.put("provider", prefix).put("availability", "unavailable")
                         .put("message", suite.errors.get(prefix));

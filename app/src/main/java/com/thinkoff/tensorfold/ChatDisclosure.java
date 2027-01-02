@@ -282,6 +282,7 @@ final class ChatDisclosure {
     }
 
     private void setDetailText(String plain) {
+        if (isTool && raw) { body.setText(plain); return; }
         CharSequence rendered = isTool ? ChatActivity.styledTool(body.getContext(), plain)
                 : ChatActivity.styledThought(body.getContext(), plain);
         setDetailText(rendered);
@@ -355,6 +356,7 @@ final class ChatDisclosure {
         progress = finished + "/" + details.total;
         if ("unresolved".equals(status)) status = "not dispatched";
         if ("unknown".equals(status)) status = "outcome unknown";
+        if (details.total == 1) status = details.summary(status);
         summary = label + " · " + errorAttention(status);
         setChip("🔧", expanded);
         raw = rawTools;

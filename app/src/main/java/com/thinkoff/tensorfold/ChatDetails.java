@@ -46,6 +46,19 @@ final class ChatDetails {
         return (total > 1 ? position + "/" + total + " · " : PREFIX) + (separator < 0 ? name : name.substring(separator + 2));
     }
 
+    String summary(String status) {
+        if (!"done".equals(status) || !("localfrontier__search_tools".equals(name)
+                || "localfrontier__list_tools".equals(name))) return status;
+        try {
+            JSONObject payload = new JSONObject(result);
+            if ("unavailable".equals(payload.optString("availability"))) return "provider unavailable";
+            JSONArray tools = payload.optJSONArray("tools");
+            int count = payload.optInt("matched", tools == null ? -1 : tools.length());
+            if (count >= 0) return count + (count == 1 ? " match" : " matches");
+        } catch (JSONException ignored) { /* older text-only results */ }
+        return status;
+    }
+
     String display(boolean raw) {
         String output = result == null ? "" : result;
         if (raw) return name + "\n" + arguments + "\n" + (rawResult == null ? output : rawResult);

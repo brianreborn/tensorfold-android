@@ -93,7 +93,9 @@ final class CodingTools {
         return "\n## Demand-loaded tool registry\n\nDiscover tools and manage providers through the tool registry. "
                 + "Prefix each name with `localfrontier__` when calling these tools:\n\n"
                 + "|Name|Arguments|\n|---|---|\n" + rows
-                + "\n`?` optional. Filters support case-insensitive globs (`*`, `?`, `|`). Provider changes require approval.\n";
+                + "\n`?` optional. Filters support case-insensitive globs (`*`, `?`, `|`). Provider changes require approval.\n"
+                + "Use returned tools by full name. Search only available tools. Check provider health with list_tool_providers. "
+                + "Once a schema matches, use it instead of repeating the search.\n";
     }
 
     static String names(McpSettings.Selected suite) {
