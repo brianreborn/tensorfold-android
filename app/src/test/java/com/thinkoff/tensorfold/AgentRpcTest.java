@@ -5,6 +5,42 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class AgentRpcTest {
+    @Test public void presenceIsRequestScopedAndSurvivesRecovery() throws Exception {
+        for (boolean coder : new boolean[]{false, true}) {
+            JSONObject body = request();
+            AgentRpc inherited = new AgentRpc(body, coder, 0.5);
+            for (boolean thinking : new boolean[]{true, false})
+                assertEquals(0.5, inherited.request(8192, thinking).getJSONObject(0)
+                        .getDouble("lab_presence_penalty"), 0);
+            assertFalse(inherited.messages.getJSONObject(0).has("lab_presence_penalty"));
+            for (double p : new double[]{0, 0.25, 1, 1.5, 2}) {
+                AgentRpc rpc = new AgentRpc(body.put("presence_penalty", p), coder, 1);
+                JSONObject first = rpc.request(8192, true).getJSONObject(0);
+                assertEquals(p, first.optDouble("lab_presence_penalty", 0), 0);
+                assertEquals(p != 0, first.has("lab_presence_penalty"));
+            }
+        }
+        for (Object bad : new Object[]{-0.1, 2.01, "1", true, new JSONArray()}) {
+            try {
+                new AgentRpc(request().put("presence_penalty", bad), false);
+                fail("accepted " + bad);
+            } catch (IllegalArgumentException expected) {
+                assertTrue(expected.getMessage().contains("presence_penalty"));
+            }
+        }
+    }
+
+    @Test public void swappingProfilesKeepsSeparatePenalties() {
+        ChatOptions chat = new ChatOptions(), coder = new ChatOptions();
+        coder.coder = true;
+        coder.presenceSteps = 3;
+        chat.swapLimits(coder);
+        assertEquals(1.5, chat.presencePenalty(), 0);
+        chat.swapLimits(coder);
+        assertEquals(0, chat.presencePenalty(), 0);
+        assertEquals(1.5, coder.presencePenalty(), 0);
+    }
+
     @Test public void coderPromptFollowsEffectiveToolsAndDoesNotMutateHistory() throws Exception {
         for (String mode : new String[]{"missing", "empty", "none", "auto", "required"}) {
             JSONObject body = request();

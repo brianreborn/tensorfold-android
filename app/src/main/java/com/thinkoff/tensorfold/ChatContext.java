@@ -52,6 +52,18 @@ final class ChatContext {
         return out;
     }
 
+    static JSONArray withPresence(JSONArray messages, double value) throws org.json.JSONException {
+        if (messages.length() == 0) return messages;
+        JSONObject source = messages.getJSONObject(0);
+        if (value == 0 && !source.has("lab_presence_penalty")) return messages;
+        JSONObject first = new JSONObject(source.toString());
+        if (value == 0) first.remove("lab_presence_penalty");
+        else first.put("lab_presence_penalty", value);
+        JSONArray out = new JSONArray().put(first);
+        for (int i = 1; i < messages.length(); i++) out.put(messages.get(i));
+        return out;
+    }
+
     static JSONArray withBudget(JSONArray messages, int budget) throws org.json.JSONException {
         if (messages.length() == 0) return messages;
         JSONObject first = new JSONObject(messages.getJSONObject(0).toString());
@@ -82,7 +94,7 @@ final class ChatContext {
                 JSONArray next = from(messages, i);
                 if (next.get(0) != messages.get(0)) {
                     JSONObject first = new JSONObject(next.getJSONObject(0).toString());
-                    for (String key : new String[]{"lab_input_limit","enable_thinking","lab_reasoning_effort","lab_tools"})
+                    for (String key : new String[]{"lab_input_limit","lab_presence_penalty","enable_thinking","lab_reasoning_effort","lab_tools"})
                         if (messages.getJSONObject(0).has(key)) first.put(key, messages.getJSONObject(0).get(key));
                     next.put(0, first);
                 }

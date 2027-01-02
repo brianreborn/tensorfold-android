@@ -60,6 +60,9 @@ final class ChatOptions {
     ToolDisplay toolDisplay = ToolDisplay.COLLAPSED;
     boolean continueAfterLoop = true;
     boolean qwenThinkNewline;
+    // Half-point steps, saved independently for each profile.
+    int presenceSteps;
+    double presencePenalty() { return presenceSteps * 0.5; }
     ThinkingDisplay thinkingDisplay = ThinkingDisplay.COLLAPSED;
     int thinkingLimit = 8*K;
     Style style = Style.PHOSPHOR;
@@ -86,6 +89,8 @@ final class ChatOptions {
         }
         o.thinkingLimit = valid(THINKING_LIMITS, p.getInt("thinking_limit", o.thinkingLimit), o.thinkingLimit);
         o.continueAfterLoop = p.getBoolean("continue_after_thought_loop", true);
+        int steps = p.getInt((coder ? "coder" : "chat") + "_presence_steps", 0);
+        o.presenceSteps = steps >= 0 && steps <= 4 ? steps : 0;
         o.qwenThinkNewline = p.getBoolean((coder ? "coder" : "chat") + "_qwen4_think_newline", false);
         String name = p.getString("stream_style", "");
         for (Style s : Style.values()) if (s.name().equals(name)) o.style = s;
@@ -107,6 +112,7 @@ final class ChatOptions {
                 .putBoolean("expand_tool_calls", toolDisplay != ToolDisplay.COLLAPSED).putString("thinking_display", thinkingDisplay.name())
                 .putInt("thinking_limit", thinkingLimit).remove("keep_thinking")
                 .putBoolean("continue_after_thought_loop", continueAfterLoop)
+                .putInt(prefix + "presence_steps", presenceSteps)
                 .putBoolean(prefix + "qwen4_think_newline", qwenThinkNewline)
                 .putString("stream_style", style.name());
     }
@@ -135,6 +141,9 @@ final class ChatOptions {
     void swapLimits(ChatOptions other) {
         boolean mode = coder;
         int window = context, cap = input, output = reply;
+        int steps = presenceSteps;
+        presenceSteps = other.presenceSteps;
+        other.presenceSteps = steps;
         boolean newline = qwenThinkNewline;
         coder = other.coder;
         context = other.context;

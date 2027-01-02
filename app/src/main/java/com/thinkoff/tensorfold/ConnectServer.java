@@ -82,6 +82,8 @@ final class ConnectServer {
         if (binaryThinking(ModelSpec.current(context)))
             info.put("supports_enable_thinking", true).put("default_enable_thinking", false);
         if (qwen) info.put("reasoning_efforts", new JSONArray(AgentRpc.EFFORTS))
+                .put("default_presence_penalty", options.presencePenalty())
+                .put("supports_presence_penalty", true)
                 .put("default_reasoning_effort", defaultEffort(context, coder))
                 .put("max_discovery_calls", DISCOVERY_LIMIT);
         int contextLength = info.getInt("context_length");
@@ -436,7 +438,10 @@ final class ConnectServer {
             responseModel = qwen ? profileId(coder) : modelId(app);
             // Match the advertised single-call default on small engines while respecting an explicit opt-in.
             if (!qwen && body.isNull("parallel_tool_calls")) body.put("parallel_tool_calls", false);
-            rpc = new AgentRpc(body, profileId(true).equals(body.optString("model")));
+            rpc = new AgentRpc(body, profileId(true).equals(body.optString("model")),
+                    qwen ? options.presencePenalty() : 0);
+            if (!qwen && rpc.presencePenalty != 0)
+                throw new IllegalArgumentException("presence_penalty requires Qwen4.");
             int asked = ConnectHttp.replyTokens(body, DEFAULT_REPLY_TOKENS, MAX_REPLY_TOKENS);
             maxTokens = qwen ? Math.max(1, Math.min(asked, options.replyLimit())) : EngineSetup.replyLimit(app, asked);
             stream = body.optBoolean("stream", false);
@@ -755,6 +760,7 @@ final class ConnectServer {
                     JSONArray prepared = ChatContext.withThinking(messages, mayThink);
                     if ("low".equals(rpc.effort) || "xhigh".equals(rpc.effort))
                         prepared.getJSONObject(0).put("lab_reasoning_effort", rpc.effort);
+                    prepared = ChatContext.withPresence(prepared, rpc.presencePenalty);
                     boolean ran = turn.generate(prepared.toString(),
                             () -> EngineSetup.apply(app, EngineSetup.fastModeOn(app), tokens, options), delta -> {
                         if (turn.gone.get() || whole[0]) return;

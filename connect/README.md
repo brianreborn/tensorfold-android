@@ -183,6 +183,16 @@ The API follows the [OpenAI chat completions](https://platform.openai.com/docs/a
 parts), `max_tokens` (or `max_completion_tokens`), `stream`. The Android build from this branch also accepts
 `tools`, `tool_choice`, `tool_mode`, assistant `tool_calls` and messages with role `tool` (see below).
 
+On Android with Qwen4, `presence_penalty` accepts a number from 0 through 2. Omit it to inherit
+the selected Chat or Coder profile's **Presence penalty** setting. Both profiles initially use 0.
+An explicit 0 disables the penalty for one request. Check `default_presence_penalty` on the profile
+in `GET /v1/models`. Other models reject nonzero values.
+
+The engine subtracts the configured amount once from each candidate token's score if that token
+has already appeared in the current generation. The prompt and earlier tool calls do not count.
+The set starts empty on each new generation, including retries. High values can interfere with
+repeated identifiers or tool syntax. Token selection remains greedy.
+
 **Context:** 4096 tokens for the prompt and the reply together, `context_length` in `/v1/models` on Android. A chat without
 `tools` is cut to its newest whole turns within about 1,700 tokens (`capabilities.limits.max_prompt_tokens`), estimated from
 the text's length. The last turn is always kept. With `tools` the prompt may use what the reply leaves.

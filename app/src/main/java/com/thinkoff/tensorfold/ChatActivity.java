@@ -7421,17 +7421,18 @@ public final class ChatActivity extends Activity implements FaceStage {
                 ? LiveAnswer.afterTool(originalQuestion,latestMessage.optString("content")):"";
         boolean pasted=liveEnabled && depth==0 && originalQuestion!=null && originalQuestion.contains("\n")
                 && latestMessage!=null && originalQuestion.equals(latestMessage.optString("content"));
-        int candidate=quick || pasted?LiveAnswer.policy(originalQuestion):CalloTurn.MAIN;
+        int candidate=reply.options.presenceSteps == 0 && (quick || pasted)?LiveAnswer.policy(originalQuestion):CalloTurn.MAIN;
         final int quickPolicy=!extracted.isEmpty()?LiveAnswer.RESULT:
                 quick || candidate==LiveAnswer.LOCAL || candidate==LiveAnswer.PATCH?candidate:CalloTurn.MAIN;
         final boolean literal=quickPolicy==LiveAnswer.LOCAL || quickPolicy==LiveAnswer.RESULT;
         if (quickPolicy == CalloTurn.MAIN && ModelSpec.current(this).isQwen4()
-                && ChatOptions.read(getPreferences(0)).qwenThinkNewline) {
+                && (reply.options.qwenThinkNewline || reply.options.presenceSteps != 0)) {
             try {
-                sent = ChatContext.withThinkNewline(sent);
+                if (reply.options.qwenThinkNewline) sent = ChatContext.withThinkNewline(sent);
+                sent = ChatContext.withPresence(sent, reply.options.presencePenalty());
                 lastRequestContext = new JSONArray(sent.toString());
             } catch (JSONException invalid) {
-                throw new IllegalStateException("Invalid Qwen4 think-newline request", invalid);
+                throw new IllegalStateException("Invalid Qwen4 request options", invalid);
             }
         }
         final String formatted = sent.toString();
@@ -10641,6 +10642,12 @@ public final class ChatActivity extends Activity implements FaceStage {
                         ? "Auto reserves a quarter of the context. A smaller reply leaves more room for tool results."
                         : "Auto keeps the old chat reply of 768 tokens.",
                 ChatOptions.replies(options.coder), options.reply, true, n -> { options.reply = n; update.run(); });
+        if (ModelSpec.current(this).isQwen4()) {
+            optionRow(limits, "Presence penalty",
+                    "Discourage reuse of tokens generated in this reply. Applies to this profile in chat and server mode. Higher values can harm code and tool calls.",
+                    new String[]{"Off", "0.5", "1.0", "1.5", "2.0"}, options.presenceSteps,
+                    i -> options.presenceSteps = i);
+        }
         limits.addView(preview, 0);
         update.run();
     }
