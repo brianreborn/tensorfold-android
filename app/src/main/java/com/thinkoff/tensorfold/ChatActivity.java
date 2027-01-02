@@ -6259,7 +6259,6 @@ public final class ChatActivity extends Activity implements FaceStage {
 
     // Rebind on the next tool-enabled turn, including chats opened from history.
     private boolean registryChat;
-    private final java.util.Map<String, Integer> discoveryCounts = new java.util.HashMap<>();
 
     /** Puts a saved chat on screen and in the model's history (the whole history is sent each turn). */
     private void drawChat(JSONObject saved) {
@@ -7306,7 +7305,6 @@ public final class ChatActivity extends Activity implements FaceStage {
             } catch (JSONException ignored) {
             }
         }
-        if (depth == 0) discoveryCounts.clear();
         if (tools && !canvasMode && (project != null || registryChat) && depth == 0) {
             ensureMcpSuiteForChat();
             enabledMcp = McpSettings.selected;
@@ -8648,13 +8646,6 @@ public final class ChatActivity extends Activity implements FaceStage {
             end.accept(stop);
             return;
         }
-        if (McpSettings.isDiscoveryTool(binding)) {
-            String key = McpToolChain.discoveryKey(binding.callName, arguments);
-            if (discoveryCounts.getOrDefault(key, 0) >= 2) {
-                end.accept("Repeated discovery stopped. Use the existing matches or change the search filters.");
-                return;
-            }
-        }
         final String callArgs = arguments.toString();
         if (callArgs.length() > (binding.coding ? NewTermuxCoding.MAX_ARGS : 4096)) {end.accept("MCP call blocked. Arguments too large.");return;}
         final String serverUrl=binding.link.getUrl();
@@ -8972,10 +8963,6 @@ public final class ChatActivity extends Activity implements FaceStage {
                                 binding.callName, new JSONObject(callArgs), prose, reasoning, result);
                         if (group != null) group.assistant = assistant;
                         appRanTool = true;
-                        if (McpSettings.isDiscoveryTool(binding)) {
-                            String key = McpToolChain.discoveryKey(binding.callName, new JSONObject(callArgs));
-                            discoveryCounts.put(key, discoveryCounts.getOrDefault(key, 0) + 1);
-                        }
                         boolean failed =
                                 (binding.coding && !new JSONObject(result).optBoolean("ok", true)) ||
                                 (ManagedProviders.manages(binding) && new JSONObject(result).has("error"));

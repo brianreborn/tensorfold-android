@@ -14,12 +14,20 @@ public class RegistryContractTest {
         assertTrue(McpToolChain.usesRegistry(new JSONObject().put("mcp_registry", true)));
     }
 
-    @Test public void filtersNormalizeButKeepDistinctSearches() throws Exception {
-        JSONObject a = new JSONObject().put("examples", true).put("name", "*RUN*");
-        JSONObject b = new JSONObject().put("name", "*run*").put("examples", "true");
-        assertEquals(McpToolChain.discoveryKey("search_tools", a), McpToolChain.discoveryKey("search_tools", b));
-        b.put("description", "shell");
-        assertNotEquals(McpToolChain.discoveryKey("search_tools", a), McpToolChain.discoveryKey("search_tools", b));
+    @Test public void repeatedDiscoveryUsesTheOrdinaryTurnBudget() throws Exception {
+        for (String tool : new String[]{"list_tools", "search_tools"}) {
+            McpSettings.Selected suite = McpSettingsTest.suite(McpConfig.BUILTIN_SPEC, tool);
+            String frame = "<tool_call><function=" + tool + "></function></tool_call>";
+            AgentTools.Parsed parsed = AgentTools.parse(frame);
+            JSONArray history = new JSONArray();
+            for (int i = 0; i < 3; i++) {
+                assertEquals(java.util.List.of(frame), ConnectTools.localFrames(frame, parsed, suite, history, 3));
+                McpToolChain.appendResult(history, "localfrontier__" + tool, new JSONObject(), "", "catalog " + i);
+            }
+            assertEquals(6, history.length());
+            assertEquals("catalog 2", history.getJSONObject(5).getString("content"));
+            assertNull(ConnectTools.localFrames(frame, parsed, suite, history, 3));
+        }
     }
 
     @Test public void oldUnknownToolWarningsRecoverTheRequestByMessageId() throws Exception {

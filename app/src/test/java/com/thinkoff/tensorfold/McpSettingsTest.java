@@ -172,6 +172,7 @@ public class McpSettingsTest {
         Assert.assertTrue(p.contains("Put independent calls in separate `<tool_call>` blocks"));
         Assert.assertTrue(p.contains("keep discovery separate from actions"));
         Assert.assertTrue(p.contains("You may perform tool re-discovery on demand."));
+        Assert.assertFalse(p.contains("Do not repeat broad searches"));
         Assert.assertFalse(p.contains(".py"));
     }
 

@@ -29,13 +29,6 @@ final class McpToolChain {
                 || prompt.contains("### Tool registry discovery") || prompt.contains("### Tool provider registry") || prompt.contains("## Demand-loaded tool registry");
     }
 
-    // Only discovery is idempotent. Normalize the optional filters and boolean examples flag.
-    static String discoveryKey(String name, JSONObject args) {
-        return new JSONArray().put(name).put(args.optString("name").trim().toLowerCase(java.util.Locale.ROOT))
-                .put(args.optString("description").trim().toLowerCase(java.util.Locale.ROOT))
-                .put(args.optBoolean("examples")).toString();
-    }
-
     /** Counts completed calls in the current user turn; only the per-request limit can stop a new call. */
     static String stopReason(JSONArray history, String fullName, Map<String, String> args, int limit) {
         return stopReason(history, fullName, new JSONObject(args), limit);
